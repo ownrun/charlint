@@ -14,9 +14,9 @@ python3 charlint.py
   `tests/test_charlint.py`: one that must be blocked, or one that must pass.
 - **False alarms:** open an issue with the character's code, such as U+2014, and where
   it is normal.
-- **Character data** in `charlint_letters.py` is generated from Unicode, so do not edit
-  it. Change `tools/make_letters.py`, then run:
+- **Character data** in `charlint_unicode.py` is generated from Unicode, so do not edit
+  it. Change `tools/make_unicode.py`, then run:
 
   ```sh
-  python3 tools/make_letters.py > letters.tmp && mv letters.tmp charlint_letters.py
+  python3 tools/make_unicode.py > unicode.tmp && mv unicode.tmp charlint_unicode.py
   ```

@@ -17,7 +17,7 @@ dynamic = ["version"]
 charlint = "charlint:main"
 
 [tool.setuptools]
-py-modules = ["charlint", "charlint_letters"]
+py-modules = ["charlint", "charlint_unicode"]
 
 [tool.setuptools.dynamic]
 version = { attr = "charlint.__version__" }
