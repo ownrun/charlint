@@ -18,6 +18,8 @@ jobs:
         run: |
           test "$GITHUB_REF_NAME" = "v$(python3 charlint.py --version)"
           git merge-base --is-ancestor HEAD origin/main
-      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "charlint ${GITHUB_REF_NAME#v}"
+      - run: | # a release made on the website brings its own tag, so it exists already
+          gh release view "$GITHUB_REF_NAME" ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "charlint ${GITHUB_REF_NAME#v}"
         env:
           GH_TOKEN: ${{ github.token }}
