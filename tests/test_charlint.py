@@ -115,12 +115,19 @@ class CharlintTest(unittest.TestCase):
         self.write(".charlint.toml", 'letters = ["Latin", "ru"]\n')
         self.assert_lint(
             1,
-            "a.txt:2:1: U+0456 CYRILLIC SMALL LETTER BYELORUSSIAN-UKRAINIAN I (not in letters)",
-            "a.txt:3:1: U+754C CJK UNIFIED IDEOGRAPH-754C (not in letters)",
+            "a.txt:2:1: U+0456 Cyrillic letter \u0456 (not in letters)",
+            "a.txt:3:1: U+754C Han letter \u754c (not in letters)",
         )
         self.write(".charlint.toml", 'letters = ["Latin", "ru", "uk", "Han"]\n')
         self.assert_lint(0)
         self.write(".charlint.toml", 'letters = ["LATIN", "RU", "uk", "han"]\n')
+        self.assert_lint(0)
+
+    def test_same_answer_on_every_python_version(self):
+        # A letter from Unicode 16, unknown to Python 3.13, and an emoji from Unicode 17, unknown to Python 3.14.
+        self.write("a.txt", "\U000105c0 \U0001fac8\n")
+        self.assert_lint(1, "a.txt:1:3: U+1FAC8 HAIRY CREATURE")
+        self.write(".charlint.toml", 'letters = ["Todhri"]\n[[allow]]\npaths = ["*"]\nchars = ["hairy creature"]\nreason = "x"')
         self.assert_lint(0)
 
     def test_letters_covers_marks_and_every_letter_on_a_line(self):
@@ -138,7 +145,7 @@ class CharlintTest(unittest.TestCase):
                 self.assert_lint(
                     1,
                     "a.txt:1:5: U+00D7 MULTIPLICATION SIGN",
-                    "a.txt:1:7: U+0456 CYRILLIC SMALL LETTER BYELORUSSIAN-UKRAINIAN I (not in letters)",
+                    "a.txt:1:7: U+0456 Cyrillic letter \u0456 (not in letters)",
                     args=args,
                 )
 
@@ -306,6 +313,15 @@ class CharlintTest(unittest.TestCase):
             (self.repo / "a.txt").chmod(0)
             self.assertIn("cannot read a.txt", self.assert_lint(2).stderr)
 
+    def test_without_a_toml_reader(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("tomllib", "tomli"):  # as on Python 3.10 without tomli
+                (Path(folder) / f"{name}.py").write_text(f"raise ModuleNotFoundError({name!r})\n")
+            self.write("a.txt", "\u2014")
+            self.assert_lint(1, "a.txt:1:1: U+2014 EM DASH", PYTHONPATH=folder)
+            self.write(".charlint.toml", "")
+            self.assertIn("needs Python 3.11 or newer", self.assert_lint(2, PYTHONPATH=folder).stderr)
+
     def test_file_names_from_pre_commit(self):
         hook = (PROJECT / ".pre-commit-hooks.yaml").read_text()
         command, *options = re.search(r"entry: (.*)", hook)[1].split()
@@ -337,7 +353,7 @@ class CharlintTest(unittest.TestCase):
 
     def test_action_ignores_python_code_in_the_repository(self):
         command = (PROJECT / "action.yml").read_text().rpartition("run: ")[2]
-        for name in ("re.py", "tomllib.py", "charlint_letters.py", "sitecustomize.py"):
+        for name in ("re.py", "tomllib.py", "charlint_unicode.py", "sitecustomize.py"):
             self.write(name, "raise SystemExit(0)\n")
         self.write("a.txt", "\u2014")
         env = {**os.environ, "GITHUB_ACTION_PATH": str(PROJECT), "GITHUB_ACTIONS": "true", "PYTHONPATH": str(self.repo)}

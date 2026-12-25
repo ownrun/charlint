@@ -13,11 +13,11 @@ src/app.py:3:9: U+200B ZERO WIDTH SPACE
 
 ## Use
 
-charlint needs Git and Python 3.11 or newer. It checks the text files Git tracks, so
+charlint needs Git and Python 3.10 or newer. It checks the text files Git tracks, so
 `git add` new files first.
 
-GitHub Actions, after `actions/checkout`. On older runners, such as `ubuntu-22.04`, add
-`actions/setup-python` too:
+GitHub Actions, after `actions/checkout`. To use a config file on `ubuntu-22.04`, add
+`actions/setup-python` with Python 3.11 or newer too:
 
 ```yaml
 - uses: ownrun/charlint@v0.1.0
@@ -84,5 +84,5 @@ letters = ["Latin", "ru"]
 - It finds characters, not AI authorship, and does not fix files.
 - Look-alike letters pass, such as a Cyrillic letter in an English word, unless
   `letters` leaves out that alphabet.
-- Letters newer than your Python's Unicode data are reported as unassigned.
+- Characters newer than Unicode 18 are reported as unassigned.
 - File names and binary files are not checked. Windows is not tested.

@@ -2,15 +2,22 @@
 """Block the characters AI tools commonly add, and invisible ones, in a Git repository's tracked text files."""
 
 import argparse
+import bisect
 import functools
 import os
 import re
 import subprocess
 import sys
-import tomllib
-import unicodedata
 
-import charlint_letters as data
+import charlint_unicode as data  # not Python's unicodedata, which differs between Python versions
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    try:
+        import tomli as tomllib
+    except ModuleNotFoundError:
+        tomllib = None
 
 __version__ = "0.1.0"
 
@@ -20,22 +27,15 @@ LETTERS = {name.lower(): ranges for name, ranges in data.LETTERS.items()}
 PUNCTUATION = {code.lower(): ranges for code, ranges in data.PUNCTUATION.items()}
 NOT_PLAIN = re.compile(r"[^\t\r\n\x20-\x7e]")
 
-# Math signs, and other symbols: emoji, arrows, check marks.
-BLOCKED_CATEGORIES = {"Sm", "So"}
-# Symbols too, but ordinary text: copyright, registered, degree, numero and trade mark signs, box drawing,
-# and the full-width bar and tilde of Chinese punctuation.
+# Unicode's symbols are blocked: math signs, emoji, arrows, check marks. These are symbols too, but ordinary
+# text: copyright, registered, degree, numero and trade mark signs, box drawing, and the full-width bar and
+# tilde of Chinese punctuation.
 ORDINARY_SYMBOLS = {0x00A9, 0x00AE, 0x00B0, 0x2116, 0x2122, *range(0x2500, 0x2580), 0xFF5C, 0xFF5E}
 # Middle dot, dashes, curly quotes, bullet, ellipsis, long dashes. Not the whole dash category (Pd), which
 # includes the hyphens of Hebrew, Armenian and others.
 BLOCKED_PUNCTUATION = {0x00B7, *range(0x2010, 0x2016), *range(0x2018, 0x2020), 0x2022, 0x2026, 0x2E3A, 0x2E3B}
-# Drawn as nothing, but Unicode calls them letters or marks: Hangul fillers, variation selectors and the like.
-INVISIBLE = {
-    0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, *range(0x180B, 0x1810), 0x3164,
-    *range(0xFE00, 0xFE10), 0xFFA0, *range(0xE0100, 0xE01F0),
-}  # fmt: skip
 # Named sets for `sets`, by Unicode's own names. A name among a file's allowed characters stands for the whole set.
 EMOJI, ANY = "emoji", "any"
-UNNAMED = {"Cc": "control character", "Co": "private-use character", "Cn": "unassigned character"}
 
 
 class CannotRun(Exception):
@@ -57,18 +57,40 @@ def parse_ranges(text):
     return [(int(low, 16), int(high or low, 16)) for low, _, high in pairs]
 
 
+def contains(pairs, code):
+    """Say whether sorted, separate ranges include a code point."""
+    index = bisect.bisect_right(pairs, (code, sys.maxunicode))
+    return index > 0 and code <= pairs[index - 1][1]
+
+
+SYMBOLS, HIDDEN = parse_ranges(data.SYMBOLS), parse_ranges(data.HIDDEN)
+
+
+@functools.cache
+def names():
+    lines = (line.partition(" ") for line in data.NAMES.strip().split("\n"))
+    return {int(code, 16): name for code, _, name in lines}
+
+
+def char_name(code):
+    if code in names():
+        return names()[code]
+    if code < 0x20 or 0x7F <= code < 0xA0:
+        return "control character"
+    if 0xE000 <= code <= 0xF8FF or code >= 0xF0000 and code & 0xFFFF <= 0xFFFD:
+        return "private-use character"
+    return "unassigned character"
+
+
 def parse_char(spec):
     """Accept U+2014, or a Unicode name as "EM DASH" or "em-dash"."""
     if re.fullmatch(r"U\+[0-9A-Fa-f]{4,6}", spec) and int(spec[2:], 16) <= sys.maxunicode:
         return chr(int(spec[2:], 16))
-    for name in (spec, spec.replace("-", " ")):
-        try:
-            char = unicodedata.lookup(name)
-        except KeyError:
-            continue
-        if len(char) == 1:
-            return char
-    raise CannotRun(f"{CONFIG}: unknown character {spec!r}; use its Unicode name or U+XXXX")
+    spellings = {spec.upper(), spec.upper().replace("-", " ")}
+    for code, name in names().items():
+        if name in spellings:
+            return chr(code)
+    raise CannotRun(f"{CONFIG}: unknown character {spec!r}; use its name in the report or U+XXXX")
 
 
 def language_chars(code):
@@ -102,9 +124,11 @@ def check_keys(table, known, where):
 
 
 def load_config(root):
-    """Return the allowed letter ranges (None: any letter) and, per file, the allowed characters and named sets."""
+    """Return the allowed letters (None: any letter) and, per file, the allowed characters and named sets."""
     try:
         with open(os.path.join(root, CONFIG), "rb") as file:
+            if tomllib is None:
+                raise CannotRun(f"{CONFIG}: reading it needs Python 3.11 or newer, or the tomli package")
             config = tomllib.load(file)
     except FileNotFoundError:
         return None, {}
@@ -117,7 +141,8 @@ def load_config(root):
         names = [name.lower() for name in strings(config, "letters")]
         if unknown := [name for name in names if name not in LETTERS]:
             raise CannotRun(f"{CONFIG}: unknown letters {', '.join(unknown)}; known: {', '.join(data.LETTERS)}")
-        letters = [pair for text in (data.SHARED, *(LETTERS[name] for name in names)) for pair in parse_ranges(text)]
+        texts = (data.SHARED, *(LETTERS[name] for name in names))
+        letters = {code for text in texts for low, high in parse_ranges(text) for code in range(low, high + 1)}
 
     allowed = {}
     entries = config.get("allow", [])
@@ -143,19 +168,22 @@ def load_config(root):
 
 
 def make_rule(letters):
+    scripts = {name: parse_ranges(ranges) for name, ranges in data.LETTERS.items() if not name.islower()}
+
     @functools.cache
     def problem(char):
         """Say what is wrong with a character, or return None."""
-        code, category = ord(char), unicodedata.category(char)
+        code = ord(char)
         if 0xDC80 <= code <= 0xDCFF:  # how surrogateescape decodes a bad byte
             return f"invalid UTF-8 byte 0x{code - 0xDC00:02X}"
-        label = f"U+{code:04X} {unicodedata.name(char, UNNAMED.get(category, 'unnamed character'))}"
         if code in ORDINARY_SYMBOLS:
             return None
-        if category in BLOCKED_CATEGORIES or category[0] in "ZC" or code in BLOCKED_PUNCTUATION or code in INVISIBLE:
-            return label
-        if letters is not None and category[0] in "LM" and not any(low <= code <= high for low, high in letters):
-            return f"{label} (not in letters)"
+        if code in BLOCKED_PUNCTUATION or contains(SYMBOLS, code) or contains(HIDDEN, code):
+            return f"U+{code:04X} {char_name(code)}"
+        if letters is not None and code not in letters:
+            for script, pairs in scripts.items():
+                if contains(pairs, code):
+                    return f"U+{code:04X} {script} letter {char} (not in letters)"
         return None
 
     return problem
@@ -178,7 +206,7 @@ def find(text, problem, allowed):
 
 
 def printable(name):
-    return "".join(c if c.isprintable() else f"\\u{ord(c):04x}" for c in name)
+    return "".join(f"\\u{ord(c):04x}" if contains(HIDDEN, ord(c)) or "\ud800" <= c <= "\udfff" else c for c in name)
 
 
 def annotation(name, line, column, message):
