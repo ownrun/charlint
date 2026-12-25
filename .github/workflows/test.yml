@@ -71,12 +71,28 @@ jobs:
           cat hook.log
           grep -F -- '-bad.txt:1:12: U+2014 EM DASH' hook.log
 
+  # The committed data is exactly what Unicode's official files give. Skipped if neither it nor its script changed.
+  data:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # HEAD^1 is the main branch before this change
+      - run: |
+          if git diff --quiet HEAD^1 -- charlint_unicode.py tools/make_unicode.py .github/workflows/test.yml; then
+            echo "The data did not change."
+            exit
+          fi
+          python3 tools/make_unicode.py > "$RUNNER_TEMP/expected.py"
+          diff charlint_unicode.py "$RUNNER_TEMP/expected.py"
+
   # The one check that main requires, so the matrix can change freely.
   test:
-    needs: [unit, action, installed]
+    needs: [unit, action, installed, data]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: test "$RESULTS" = "success success success"
+      - run: test "$RESULTS" = "success success success success"
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}

@@ -122,6 +122,8 @@ print(f"Alphabets: Unicode {UNICODE}, Scripts.txt, with its script names.")
 print(f"Languages: Unicode CLDR {CLDR}, with its locale codes. Letters are the main exemplar characters plus capitals.")
 print(f"Emoji, symbols, hidden characters and names: Unicode {UNICODE}, emoji-data.txt, UnicodeData.txt,")
 print("DerivedCoreProperties.txt and Blocks.txt.")
+print(f"\nSources: https://www.unicode.org/Public/{UNICODE}/ucd/ and")
+print(f"https://www.npmjs.com/package/cldr-misc-full/v/{CLDR}, with cldr-core of the same version.")
 print('Data (c) Unicode, Inc., under the Unicode License v3: see LICENSE-UNICODE.\n"""\n')
 print("# Used by several alphabets, such as accents that combine with any letter.")
 
