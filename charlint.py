@@ -7,10 +7,17 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 import unicodedata
 
 import charlint_letters as data
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.10
+    try:
+        import tomli as tomllib
+    except ModuleNotFoundError:
+        tomllib = None
 
 __version__ = "0.1.0"
 
@@ -105,6 +112,8 @@ def load_config(root):
     """Return the allowed letter ranges (None: any letter) and, per file, the allowed characters and named sets."""
     try:
         with open(os.path.join(root, CONFIG), "rb") as file:
+            if tomllib is None:
+                raise CannotRun(f"{CONFIG}: reading it needs Python 3.11 or newer, or the tomli package")
             config = tomllib.load(file)
     except FileNotFoundError:
         return None, {}

@@ -306,6 +306,15 @@ class CharlintTest(unittest.TestCase):
             (self.repo / "a.txt").chmod(0)
             self.assertIn("cannot read a.txt", self.assert_lint(2).stderr)
 
+    def test_without_a_toml_reader(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for name in ("tomllib", "tomli"):  # as on Python 3.10 without tomli
+                (Path(folder) / f"{name}.py").write_text(f"raise ModuleNotFoundError({name!r})\n")
+            self.write("a.txt", "\u2014")
+            self.assert_lint(1, "a.txt:1:1: U+2014 EM DASH", PYTHONPATH=folder)
+            self.write(".charlint.toml", "")
+            self.assertIn("needs Python 3.11 or newer", self.assert_lint(2, PYTHONPATH=folder).stderr)
+
     def test_file_names_from_pre_commit(self):
         hook = (PROJECT / ".pre-commit-hooks.yaml").read_text()
         command, *options = re.search(r"entry: (.*)", hook)[1].split()

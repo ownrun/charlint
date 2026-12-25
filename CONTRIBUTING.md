@@ -1,9 +1,9 @@
 # Contributing
 
-charlint uses only Python's standard library. Please keep it that way.
+charlint uses only Python's standard library, plus `tomli` on Python 3.10. Please keep
+it that way.
 
-Before you open a pull request, run the tests and charlint itself with Python 3.11
-or newer:
+Before you open a pull request, run the tests and charlint itself:
 
 ```sh
 python3 -m unittest discover tests

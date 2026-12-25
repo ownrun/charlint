@@ -7,9 +7,15 @@ permissions:
 jobs:
   unit:
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        python: ["3.11", "3.14"]
+        os: [ubuntu-latest]
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14", "3.15"]
+        include:
+          - os: macos-latest
+            python: "3.10"
+          - os: macos-latest
+            python: "3.x" # the newest release
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -18,10 +24,16 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
+      - if: matrix.python == '3.10'
+        run: pip install tomli
       - run: python3 -m unittest discover tests
 
   action:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-22.04] # 22.04 has Python 3.10
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,3 +70,13 @@ jobs:
           if hook > hook.log; then echo "the hook missed -bad.txt"; exit 1; fi
           cat hook.log
           grep -F -- '-bad.txt:1:12: U+2014 EM DASH' hook.log
+
+  # The one check that main requires, so the matrix can change freely.
+  test:
+    needs: [unit, action, installed]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$RESULTS" = "success success success"
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
