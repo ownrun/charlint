@@ -2,7 +2,8 @@
 
 charlint uses only Python's standard library. Please keep it that way.
 
-Before you open a pull request, run the tests and charlint itself:
+Before you open a pull request, run the tests and charlint itself with Python 3.11
+or newer:
 
 ```sh
 python3 -m unittest discover tests

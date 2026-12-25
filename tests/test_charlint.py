@@ -91,8 +91,8 @@ class CharlintTest(unittest.TestCase):
         for name, text in BLOCKED.items():
             with self.subTest(name):
                 self.write("a.txt", f"ok\n{text}\n")
-                result = self.lint()
-                self.assertEqual((result.returncode, len(result.stdout.splitlines())), (1, 1), result.stdout)
+                (line,) = self.assert_lint_fails()
+                self.assertIn(f": U+{ord(max(text)):04X} ", line)
 
     def test_passed(self):
         for name, text in PASSED.items():
@@ -101,12 +101,13 @@ class CharlintTest(unittest.TestCase):
                 self.assert_lint(0)
 
     def test_report_names_each_character_once_per_line(self):
-        self.write("docs/a.md", "x\nab \u2014 c \u2014 \u200b\n\x1b\n")
+        self.write("docs/a.md", "x\nab \u2014 c \u2014 \u200b\n\x1b\u2014\n")
         self.assert_lint(
             1,
             "docs/a.md:2:4: U+2014 EM DASH",
             "docs/a.md:2:10: U+200B ZERO WIDTH SPACE",
             "docs/a.md:3:1: U+001B control character",
+            "docs/a.md:3:2: U+2014 EM DASH",
         )
 
     def test_letters(self):
@@ -121,6 +122,25 @@ class CharlintTest(unittest.TestCase):
         self.assert_lint(0)
         self.write(".charlint.toml", 'letters = ["LATIN", "RU", "uk", "han"]\n')
         self.assert_lint(0)
+
+    def test_letters_covers_marks_and_every_letter_on_a_line(self):
+        self.write("a.txt", "\u0456\u0457\u093f\n")
+        self.write(".charlint.toml", 'letters = ["Latin"]\n')
+        self.assertEqual([line.split()[1] for line in self.assert_lint_fails()], ["U+0456", "U+0457", "U+093F"])
+
+    def test_letters_and_overlapping_exceptions_combine(self):
+        self.write("a.txt", "\u2014 \u2192 \u00d7 \u0456\n")
+        allow = '[[allow]]\npaths = ["*.txt"]\nreason = "x"\n'
+        config = f'letters = ["Latin"]\n{allow}chars = ["em-dash"]\n{allow}chars = ["U+2192"]\n'
+        self.write(".charlint.toml", config)
+        for args in ([], ["a.txt"]):
+            with self.subTest(args):
+                self.assert_lint(
+                    1,
+                    "a.txt:1:5: U+00D7 MULTIPLICATION SIGN",
+                    "a.txt:1:7: U+0456 CYRILLIC SMALL LETTER BYELORUSSIAN-UKRAINIAN I (not in letters)",
+                    args=args,
+                )
 
     def test_languages(self):
         for name, (alphabet, text) in LANGUAGES.items():
@@ -151,7 +171,7 @@ class CharlintTest(unittest.TestCase):
                     self.assert_lint(0)
 
     def test_language_exception_is_narrow(self):
-        self.write("de/a.txt", "\u201eJa\u201c \u2192 \u202e \u00d7 \U0001f680\n")
+        self.write("de/a.txt", "\u201eJa\u201c \u2192 \u202e \u00d7 \U0001f680 \u200d\n")
         self.write("b.txt", "\u201eJa\n")
         config = '[[allow]]\npaths = ["de/**"]\nlanguages = ["de"]\nchars = ["U+00D7"]\nreason = "German"\n'
         self.write(".charlint.toml", config)
@@ -161,6 +181,7 @@ class CharlintTest(unittest.TestCase):
             "de/a.txt:1:6: U+2192 RIGHTWARDS ARROW",
             "de/a.txt:1:8: U+202E RIGHT-TO-LEFT OVERRIDE",
             "de/a.txt:1:12: U+1F680 ROCKET",
+            "de/a.txt:1:14: U+200D ZERO WIDTH JOINER",
         )
 
     def test_emoji_exception(self):
@@ -194,12 +215,18 @@ class CharlintTest(unittest.TestCase):
         self.write("docs/ru/deep/a.md", "\u2014 \u2192\n")
         self.write("docs/a.md", "\u2014\n")
         self.write("data/a.txt", "\u200b\n")
+        self.write("data/deep/a.txt", "\u200b\n")
         self.write(
             ".charlint.toml",
             '[[allow]]\npaths = ["docs/ru/**"]\nchars = ["em-dash"]\nreason = "Russian prose"\n'
             '[[allow]]\npaths = ["data/*.txt"]\nsets = ["Any"]\nreason = "test data"\n',
         )
-        self.assert_lint(1, "docs/a.md:1:1: U+2014 EM DASH", "docs/ru/deep/a.md:1:3: U+2192 RIGHTWARDS ARROW")
+        self.assert_lint(
+            1,
+            "data/deep/a.txt:1:1: U+200B ZERO WIDTH SPACE",
+            "docs/a.md:1:1: U+2014 EM DASH",
+            "docs/ru/deep/a.md:1:3: U+2192 RIGHTWARDS ARROW",
+        )
 
     def test_character_spellings(self):
         self.write("a.txt", "\u2014\u00a0\u2192\n")
@@ -223,13 +250,27 @@ class CharlintTest(unittest.TestCase):
                 self.assertIn("charlint: error: .charlint.toml", result.stderr)
                 self.assertNotIn("Traceback", result.stderr)
 
-    def test_readme_configs_are_valid(self):
-        configs = re.findall(r"```toml\n(.*?)```", (PROJECT / "README.md").read_text(encoding="utf-8"), re.S)
-        self.assertTrue(configs)
-        for config in configs:
-            with self.subTest(config):
-                self.write(".charlint.toml", config)
-                self.assert_lint(0)
+    def test_each_config_mistake_is_named(self):
+        good = {"paths": '["a"]', "sets": '["Any"]', "reason": '"x"'}
+        for change, message in (
+            ({"reason": None}, "needs paths and a reason"), ({"reason": '" "'}, "needs paths and a reason"),
+            ({"paths": None}, "needs paths and a reason"), ({"sets": None}, "needs languages, sets or chars"),
+            ({"char": '["em-dash"]'}, "unknown key in [[allow]]: char"),
+        ):  # fmt: skip
+            with self.subTest(change):
+                entry = {key: value for key, value in {**good, **change}.items() if value}
+                self.write(".charlint.toml", "\n".join(["[[allow]]", *(f"{k} = {v}" for k, v in entry.items())]))
+                self.assertIn(message, self.assert_lint(2).stderr)
+
+    def test_readme_configs_work(self):
+        readme = (PROJECT / "README.md").read_text(encoding="utf-8")
+        allow, letters = re.findall(r"```toml\n(.*?)```", readme, re.S)
+        self.write(".charlint.toml", letters + allow)
+        self.write("locale/de/a.po", "\u201eJa\u201c isn\u2019t \u0401\n")
+        self.write("CHANGELOG.md", "\U0001f680 \u00d7 \u2192\n")
+        self.write("vendor/a.js", "\u200b\n")
+        self.write("other.md", "\u2192\n")
+        self.assert_lint(1, "other.md:1:1: U+2192 RIGHTWARDS ARROW")
 
     def test_invalid_utf8_and_binary(self):
         self.write("a.txt", b"caf\xe9\n")
@@ -253,6 +294,26 @@ class CharlintTest(unittest.TestCase):
         self.assert_lint(0)
         self.assert_lint(2, args=["untracked.txt"])
 
+    def test_reads_the_working_tree(self):
+        self.write("a.txt", "clean")
+        (self.repo / "a.txt").write_text("\u2014", encoding="utf-8")
+        self.assert_lint(1, "a.txt:1:1: U+2014 EM DASH")
+
+    def test_cannot_run_is_not_clean(self):
+        self.write("a.txt", "\u2014")
+        self.assertIn("git is not installed", self.assert_lint(2, PATH="/nonexistent").stderr)
+        if os.geteuid():  # root can read everything
+            (self.repo / "a.txt").chmod(0)
+            self.assertIn("cannot read a.txt", self.assert_lint(2).stderr)
+
+    def test_file_names_from_pre_commit(self):
+        hook = (PROJECT / ".pre-commit-hooks.yaml").read_text()
+        command, *options = re.search(r"entry: (.*)", hook)[1].split()
+        self.assertEqual(command, "charlint")
+        self.write("a.txt", "clean")
+        self.write("-b.txt", "\u2014")
+        self.assert_lint(1, "-b.txt:1:1: U+2014 EM DASH", args=[*options, "a.txt", "-b.txt"])
+
     def test_paths(self):
         self.write("a.txt", "\u2014")
         self.write("sub/b [1].txt", "\u2014")
@@ -266,11 +327,11 @@ class CharlintTest(unittest.TestCase):
             self.assertEqual(self.lint(cwd=folder).returncode, 2)
 
     def test_file_name_cannot_forge_github_output(self):
-        self.write("a,b:%\n::error::x.txt", "\u2014")
+        self.write("a,b:%\n::error::x.txt", "x\nab \u2014")
         self.assert_lint(
             1,
-            "::error file=a%2Cb%3A%25%0A%3A%3Aerror%3A%3Ax.txt,line=1,col=1::"
-            "a,b:%25\\u000a::error::x.txt:1:1: U+2014 EM DASH",
+            "::error file=a%2Cb%3A%25%0A%3A%3Aerror%3A%3Ax.txt,line=2,col=4::"
+            "a,b:%25\\u000a::error::x.txt:2:4: U+2014 EM DASH",
             GITHUB_ACTIONS="true",
         )
 

@@ -34,3 +34,27 @@ jobs:
         uses: ./
         continue-on-error: true
       - run: test "${{ steps.bad.outcome }}" = failure
+
+  # The installed package and the pre-commit hook, not the source files.
+  installed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - run: pip install . pre-commit==4.7.0
+      - run: |
+          git init -q "$RUNNER_TEMP/repo" && cd "$RUNNER_TEMP/repo"
+          hook() { pre-commit try-repo "$GITHUB_WORKSPACE" charlint --all-files --verbose; }
+          printf 'plain\n' > good.txt && git add .
+          charlint
+          hook
+          printf 'an em dash \342\200\224\n' > -bad.txt && git add -- -bad.txt
+          status=0; charlint || status=$?
+          test "$status" -eq 1
+          if hook > hook.log; then echo "the hook missed -bad.txt"; exit 1; fi
+          cat hook.log
+          grep -F -- '-bad.txt:1:12: U+2014 EM DASH' hook.log

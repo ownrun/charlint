@@ -13,19 +13,23 @@ src/app.py:3:9: U+200B ZERO WIDTH SPACE
 
 ## Use
 
-GitHub Actions, after `actions/checkout`:
+charlint needs Git and Python 3.11 or newer. It checks the text files Git tracks, so
+`git add` new files first.
+
+GitHub Actions, after `actions/checkout`. On older runners, such as `ubuntu-22.04`, add
+`actions/setup-python` too:
 
 ```yaml
 - uses: ownrun/charlint@v0.1.0
 ```
 
-Command line, with Git and Python 3.11 or newer:
+Command line, with [uv](https://docs.astral.sh/uv/):
 
 ```sh
 uvx --from git+https://github.com/ownrun/charlint@v0.1.0 charlint
 ```
 
-pre-commit:
+pre-commit, under `repos:` in `.pre-commit-config.yaml`:
 
 ```yaml
 - repo: https://github.com/ownrun/charlint
@@ -37,7 +41,7 @@ pre-commit:
 ## Configure
 
 No configuration is needed. To allow more in some files, add sets of characters in
-`.charlint.toml`:
+`.charlint.toml` at the top of the repository:
 
 ```toml
 [[allow]]
@@ -59,17 +63,17 @@ reason = "third-party code"
 
 | Set | Characters |
 |---|---|
-| Default | ASCII, letters of every language, and ordinary punctuation and symbols |
-| `languages` | Adds the quotes, dashes and spaces that are normal in a language |
-| `sets = ["Emoji"]` | Adds emoji, but not plain arrows, check marks or math signs |
+| Default | Printable ASCII, letters of every language, and ordinary punctuation and symbols |
+| `languages` | Adds the quotes, dashes and spaces that are normal in a language, and the invisible joiners some scripts need |
+| `sets = ["Emoji"]` | Adds Unicode's emoji. A few arrows and check marks count, such as U+2714, but not U+2192 or U+2713 |
 | `chars` | Adds single characters, by Unicode name or code |
 | `sets = ["Any"]` | Adds everything, **even hidden characters**: the files are not checked |
 
-Sets add up, and none includes another, except `Any`. Names are Unicode's own:
+Sets add up. Names are Unicode's own:
 [CLDR](https://cldr.unicode.org) locale codes, properties and character names.
 
 To accept only some alphabets in the whole repository, put this at the top of the file.
-It takes script names, or the language codes `ru` and `uk`:
+It takes script names, or the language codes `ru` and `uk`. ASCII always passes:
 
 ```toml
 letters = ["Latin", "ru"]
@@ -80,4 +84,5 @@ letters = ["Latin", "ru"]
 - It finds characters, not AI authorship, and does not fix files.
 - Look-alike letters pass, such as a Cyrillic letter in an English word, unless
   `letters` leaves out that alphabet.
+- Letters newer than your Python's Unicode data are reported as unassigned.
 - File names and binary files are not checked. Windows is not tested.
