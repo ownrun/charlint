@@ -90,3 +90,8 @@ letters = ["Latin", "ru"]
   `letters` leaves out that alphabet.
 - Characters newer than Unicode 18 are reported as unassigned.
 - File names and binary files are not checked. Windows is not tested.
+
+## Character data
+
+From the Unicode Character Database 18.0.0 and Unicode CLDR 49.1.0, © Unicode, Inc.,
+used under the [Unicode License v3](LICENSE-UNICODE).

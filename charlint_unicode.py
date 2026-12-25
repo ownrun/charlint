@@ -4,6 +4,9 @@ Alphabets: Unicode 18.0.0, Scripts.txt, with its script names.
 Languages: Unicode CLDR 49.1.0, with its locale codes. Letters are the main exemplar characters plus capitals.
 Emoji, symbols, hidden characters and names: Unicode 18.0.0, emoji-data.txt, UnicodeData.txt,
 DerivedCoreProperties.txt and Blocks.txt.
+
+Sources: https://www.unicode.org/Public/18.0.0/ucd/ and
+https://www.npmjs.com/package/cldr-misc-full/v/49.1.0, with cldr-core of the same version.
 Data (c) Unicode, Inc., under the Unicode License v3: see LICENSE-UNICODE.
 """
 
