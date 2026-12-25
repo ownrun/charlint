@@ -271,6 +271,11 @@ class CharlintTest(unittest.TestCase):
                 self.write(".charlint.toml", "\n".join(["[[allow]]", *(f"{k} = {v}" for k, v in entry.items())]))
                 self.assertIn(message, self.assert_lint(2).stderr)
 
+    def test_readme_names_this_version(self):
+        version = self.lint("--version").stdout.strip()
+        named = re.findall(r"\bv(\d+\.\d+\.\d+)", (PROJECT / "README.md").read_text(encoding="utf-8"))
+        self.assertEqual(set(named), {version})
+
     def test_readme_configs_work(self):
         readme = (PROJECT / "README.md").read_text(encoding="utf-8")
         allow, letters = re.findall(r"```toml\n(.*?)```", readme, re.S)
