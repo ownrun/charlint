@@ -40,8 +40,12 @@ pre-commit, under `repos:` in `.pre-commit-config.yaml`:
 
 ## Configure
 
-No configuration is needed. To allow more in some files, add sets of characters in
-`.charlint.toml` at the top of the repository:
+By default, charlint blocks Unicode's symbols, its hidden characters and its
+[General Punctuation](https://www.unicode.org/charts/PDF/U2000.pdf) block, which has
+the dashes, curly quotes, bullets and ellipsis.
+
+To allow more in some files, add sets of characters in `.charlint.toml` at the top of
+the repository:
 
 ```toml
 [[allow]]

@@ -2,8 +2,8 @@
 
 Alphabets: Unicode 18.0.0, Scripts.txt, with its script names.
 Languages: Unicode CLDR 49.1.0, with its locale codes. Letters are the main exemplar characters plus capitals.
-Emoji, symbols, hidden characters and names: Unicode 18.0.0, emoji-data.txt, UnicodeData.txt and
-DerivedCoreProperties.txt.
+Emoji, symbols, hidden characters and names: Unicode 18.0.0, emoji-data.txt, UnicodeData.txt,
+DerivedCoreProperties.txt and Blocks.txt.
 Data (c) Unicode, Inc., under the Unicode License v3: see LICENSE-UNICODE.
 """
 
@@ -1030,6 +1030,10 @@ HIDDEN = (
     "1FAC7 1FAC9-1FACB 1FADE 1FAEC-1FAEE 1FAFB-1FAFF 1FB93 1FBFB-1FFFF 2A6E0-2A6FF 2B81F 2CEAE-2CEAF "
     "2EBE1-2EBEF 2EE5E-2F7FF 2FA1E-2FFFF 3134B-3134F 3347A-3CFFF 3FC40-10FFFF "
 )
+
+# Unicode blocks, from Blocks.txt.
+BOX_DRAWING = "2500-257F"
+GENERAL_PUNCTUATION = "2000-206F"
 
 # For everything that is not a letter, mark or digit, and for hidden characters.
 NAMES = """
