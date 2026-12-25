@@ -27,13 +27,13 @@ LETTERS = {name.lower(): ranges for name, ranges in data.LETTERS.items()}
 PUNCTUATION = {code.lower(): ranges for code, ranges in data.PUNCTUATION.items()}
 NOT_PLAIN = re.compile(r"[^\t\r\n\x20-\x7e]")
 
-# Unicode's symbols are blocked: math signs, emoji, arrows, check marks. These are symbols too, but ordinary
-# text: copyright, registered, degree, numero and trade mark signs, box drawing, and the full-width bar and
-# tilde of Chinese punctuation.
-ORDINARY_SYMBOLS = {0x00A9, 0x00AE, 0x00B0, 0x2116, 0x2122, *range(0x2500, 0x2580), 0xFF5C, 0xFF5E}
-# Middle dot, dashes, curly quotes, bullet, ellipsis, long dashes. Not the whole dash category (Pd), which
-# includes the hyphens of Hebrew, Armenian and others.
-BLOCKED_PUNCTUATION = {0x00B7, *range(0x2010, 0x2016), *range(0x2018, 0x2020), 0x2022, 0x2026, 0x2E3A, 0x2E3B}
+# Blocked: Unicode's symbols, its hidden characters and its General Punctuation block, which has the dashes,
+# curly quotes, bullets and ellipsis. Allowed: everything else, and its Box Drawing block.
+# The exceptions no Unicode table can give us are the middle dot and two long dashes, which are in other blocks:
+ALSO_BLOCKED = {0x00B7, 0x2E3A, 0x2E3B}
+# and symbols that are ordinary text: copyright, registered, degree, numero and trade mark signs, and the
+# full-width bar and tilde of Chinese punctuation.
+ALSO_ALLOWED = {0x00A9, 0x00AE, 0x00B0, 0x2116, 0x2122, 0xFF5C, 0xFF5E}
 # Named sets for `sets`, by Unicode's own names. A name among a file's allowed characters stands for the whole set.
 EMOJI, ANY = "emoji", "any"
 
@@ -64,6 +64,7 @@ def contains(pairs, code):
 
 
 SYMBOLS, HIDDEN = parse_ranges(data.SYMBOLS), parse_ranges(data.HIDDEN)
+GENERAL_PUNCTUATION, BOX_DRAWING = parse_ranges(data.GENERAL_PUNCTUATION), parse_ranges(data.BOX_DRAWING)
 
 
 @functools.cache
@@ -176,9 +177,9 @@ def make_rule(letters):
         code = ord(char)
         if 0xDC80 <= code <= 0xDCFF:  # how surrogateescape decodes a bad byte
             return f"invalid UTF-8 byte 0x{code - 0xDC00:02X}"
-        if code in ORDINARY_SYMBOLS:
+        if code in ALSO_ALLOWED or contains(BOX_DRAWING, code):
             return None
-        if code in BLOCKED_PUNCTUATION or contains(SYMBOLS, code) or contains(HIDDEN, code):
+        if code in ALSO_BLOCKED or any(contains(pairs, code) for pairs in (SYMBOLS, HIDDEN, GENERAL_PUNCTUATION)):
             return f"U+{code:04X} {char_name(code)}"
         if letters is not None and code not in letters:
             for script, pairs in scripts.items():

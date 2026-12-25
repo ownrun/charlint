@@ -18,7 +18,8 @@ BLOCKED = {
     "no-break space": "\u00a0", "narrow no-break space": "\u202f", "line separator": "\u2028", "zero-width space": "\u200b",
     "direction override": "\u202e", "variation selector": "a\U000e0101", "tag character": "\U000e0068",
     "hangul filler": "\u3164", "byte order mark": "\ufeff", "private use": "\ue000", "escape": "\x1b", "NUL": "\0",
-    "next line": "\u0085", "form feed": "\f",
+    "next line": "\u0085", "form feed": "\f", "dagger": "\u2020", "single angle quote": "\u2039",
+    "reference mark": "\u203b", "three-em dash": "\u2e3b",
 }  # fmt: skip
 PASSED = {
     "ASCII": "a\tb\r", "Russian": "\u0401\u043b\u043a\u0430 \u00ab\u0434\u0430\u00bb \u21161", "French": "\u00e9t\u00e9",
@@ -48,6 +49,7 @@ TYPOGRAPHY = {
     "nb": ("\u201cJa\u201d", ["U+201C", "U+201D"]),
     "id": ("\u201cYa\u201d", ["U+201C", "U+201D"]),
     "fr": ("l\u2019été\u202f!", ["U+2019", "U+202F"]),
+    "ja": ("\u203b\u6ce8", ["U+203B"]),
     "ru": ("Да \u2014 нет", ["em-dash"]),
 }
 
