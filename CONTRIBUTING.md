@@ -29,8 +29,9 @@ python3 charlint.py
 
    ```sh
    git switch main && git pull
-   git tag -s v0.2.0 -m "charlint 0.2.0" && git push origin v0.2.0
+   git tag -s vX.Y.Z -m "charlint X.Y.Z" && git push origin vX.Y.Z
    ```
 
-CI then creates the release and lists the merged pull requests. Never move a tag that
-is already published.
+CI then creates the release and lists the merged pull requests. To show it on the GitHub
+Marketplace, edit the release and tick the box, but keep its tag. Never move a tag that is
+already published.
