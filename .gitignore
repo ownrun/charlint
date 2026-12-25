@@ -1,0 +1,6 @@
+__pycache__/
+*.egg-info/
+build/
+dist/
+# Private working notes, not part of the project.
+/research/

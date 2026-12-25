@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "charlint"
+description = "Block AI punctuation and invisible characters in a Git repository"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT AND Unicode-3.0"
+license-files = ["LICENSE", "LICENSE-UNICODE"]
+keywords = ["linter", "unicode", "ai", "em-dash", "invisible-characters", "trojan-source"]
+dynamic = ["version"]
+
+[project.scripts]
+charlint = "charlint:main"
+
+[tool.setuptools]
+py-modules = ["charlint", "charlint_letters"]
+
+[tool.setuptools.dynamic]
+version = { attr = "charlint.__version__" }

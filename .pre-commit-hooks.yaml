@@ -1,0 +1,6 @@
+- id: charlint
+  name: charlint
+  description: Block AI punctuation and invisible characters
+  entry: charlint
+  language: python
+  types: [text]

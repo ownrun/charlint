@@ -1,0 +1,11 @@
+name: charlint
+description: Block AI punctuation and invisible characters in tracked text files
+branding:
+  icon: type
+  color: purple
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      # -E and -s: take no Python settings or modules from the job's environment.
+      run: python3 -Es "$GITHUB_ACTION_PATH/charlint.py"
