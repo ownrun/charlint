@@ -1,0 +1,23 @@
+# Pushing a version tag creates the GitHub release, with the pull requests merged since the last one.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions: {}
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: The tag matches the version and is on main
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(python3 charlint.py --version)"
+          git merge-base --is-ancestor HEAD origin/main
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "charlint ${GITHUB_REF_NAME#v}"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -20,3 +20,17 @@ python3 charlint.py
   ```sh
   python3 tools/make_unicode.py > unicode.tmp && mv unicode.tmp charlint_unicode.py
   ```
+
+## Releasing
+
+1. In a pull request, change `__version__` in `charlint.py` and the versions in
+   `README.md`. A test checks that they match.
+2. After merging, tag `main`:
+
+   ```sh
+   git switch main && git pull
+   git tag -s v0.2.0 -m "charlint 0.2.0" && git push origin v0.2.0
+   ```
+
+CI then creates the release and lists the merged pull requests. Never move a tag that
+is already published.
